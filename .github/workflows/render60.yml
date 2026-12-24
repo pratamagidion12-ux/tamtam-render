@@ -1,0 +1,33 @@
+name: Render Asta vs Ichigo 60s
+on:
+  push:
+    paths: ['.github/workflows/render60.yml','assets/*.mp4.b64']
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: Decode assets
+        run: |
+          for n in leonardo kling wan pollo; do base64 -d assets/$n.mp4.b64 > $n.mp4; done
+          base64 -d assets/first.jpg.b64 > first.jpg
+          base64 -d assets/last.jpg.b64 > last.jpg
+      - name: Render 60s studio edit
+        run: |
+          F=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+          seg(){ ffmpeg -y -v error "$@"; }
+          seg -loop 1 -t 8 -i first.jpg -vf "scale=1440:2560:force_original_aspect_ratio=increase,crop=1440:2560,zoompan=z='min(zoom+0.002,1.3)':x='iw/2-(iw/zoom/2)+sin(on/2)*10':y='ih/2-(ih/zoom/2)':d=240:s=720x1280:fps=30,eq=saturation=1.35:contrast=1.12,drawtext=fontfile=$F:text='ASTA vs ICHIGO':fontsize=64:fontcolor=white:borderw=4:x=(w-text_w)/2:y=90,drawtext=fontfile=$F:text='Ikuzo! Ayo maju!':fontsize=42:fontcolor=yellow:borderw=3:x=(w-text_w)/2:y=h-180,fade=t=in:st=0:d=0.4,fade=t=out:st=7.5:d=0.5,format=yuv420p" -an -c:v libx264 -preset medium -crf 20 s1.mp4
+          seg -stream_loop 1 -t 10 -i leonardo.mp4 -vf "eq=saturation=1.3:contrast=1.1,drawtext=fontfile=$F:text='BLACK SLASH vs GETSUGA':fontsize=40:fontcolor=white:borderw=3:x=(w-text_w)/2:y=90,fade=t=in:st=0:d=0.3,fade=t=out:st=9.5:d=0.5,format=yuv420p" -an -c:v libx264 -preset medium -crf 20 s2.mp4
+          seg -stream_loop 2 -t 10 -i kling.mp4 -vf "setpts=0.85*PTS,eq=saturation=1.35:contrast=1.12,drawtext=fontfile=$F:text='Koi! Kemari!':fontsize=48:fontcolor=yellow:borderw=3:x=(w-text_w)/2:y=h-180,fade=t=in:st=0:d=0.3,fade=t=out:st=9.5:d=0.5,format=yuv420p" -an -c:v libx264 -preset medium -crf 20 s3.mp4
+          seg -stream_loop 2 -t 10 -i wan.mp4 -vf "hflip,eq=saturation=1.3:contrast=1.1,drawtext=fontfile=$F:text='Mada mada! Belum selesai!':fontsize=40:fontcolor=yellow:borderw=3:x=(w-text_w)/2:y=h-180,fade=t=in:st=0:d=0.3,fade=t=out:st=9.5:d=0.5,format=yuv420p" -an -c:v libx264 -preset medium -crf 20 s4.mp4
+          seg -stream_loop 2 -t 12 -i pollo.mp4 -vf "setpts=0.8*PTS,eq=saturation=1.4:contrast=1.15,drawtext=fontfile=$F:text='BANKAI vs BLACK ASTA':fontsize=44:fontcolor=white:borderw=3:x=(w-text_w)/2:y=90,fade=t=in:st=0:d=0.3,fade=t=out:st=11.5:d=0.5,format=yuv420p" -an -c:v libx264 -preset medium -crf 20 s5.mp4
+          seg -loop 1 -t 10 -i last.jpg -vf "scale=1440:2560:force_original_aspect_ratio=increase,crop=1440:2560,zoompan=z='max(1.3-0.002*on,1.0)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=300:s=720x1280:fps=30,eq=saturation=1.3:contrast=1.1,drawtext=fontfile=$F:text='Yaru na... Hebat juga...':fontsize=42:fontcolor=yellow:borderw=3:x=(w-text_w)/2:y=h-180,drawtext=fontfile=$F:text='Mata tatakaou! Bertarung lagi!':fontsize=38:fontcolor=white:borderw=3:x=(w-text_w)/2:y=h-110,fade=t=in:st=0:d=0.5,fade=t=out:st=9:d=1,format=yuv420p" -an -c:v libx264 -preset medium -crf 20 s6.mp4
+          printf "file 's1.mp4'\nfile 's2.mp4'\nfile 's3.mp4'\nfile 's4.mp4'\nfile 's5.mp4'\nfile 's6.mp4'\n" > list.txt
+          ffmpeg -y -v error -f concat -safe 0 -i list.txt -f lavfi -t 60 -i "sine=frequency=48:sample_rate=44100" -f lavfi -t 60 -i "anoisesrc=color=pink:amplitude=0.12:sample_rate=44100" -filter_complex "[1:a]volume=0.35[bass];[2:a]highpass=f=800,volume=0.18,tremolo=f=2:d=0.8[noise];[bass][noise]amix=inputs=2:duration=first,afade=t=in:st=0:d=1,afade=t=out:st=58:d=2,loudnorm=I=-14:TP=-1.5[a]" -map 0:v -map "[a]" -t 60 -c:v copy -c:a aac -b:a 160k -movflags +faststart asta-vs-ichigo-60s.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=width,height,codec_name -of default=noprint_wrappers=1 asta-vs-ichigo-60s.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asta-vs-ichigo-60s
+          path: asta-vs-ichigo-60s.mp4
